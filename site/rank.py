@@ -1,4 +1,4 @@
-﻿"""Choose the front page from stories.json."""
+"""Choose the front page from stories.json."""
 
 import re
 
@@ -30,19 +30,19 @@ _PLACE_PATTERNS = tuple(
         r"\bshanghai\b",
         r"\bshenzhen\b",
         r"\bguangzhou\b",
-        r"擐葛",
-        r"?啣???,
-        r"蝢",
-        r"蝢?",
-        r"銝剖",
-        r"銝剖?",
-        r"?漪",
-        r"銝絲",
-        r"瘛勗",
-        r"撟踹?",
-        r"撱??",
-        r"??憿?,
-        r"?舐???,
+        r"香港",
+        r"新加坡",
+        r"美国",
+        r"美國",
+        r"中国",
+        r"中國",
+        r"北京",
+        r"上海",
+        r"深圳",
+        r"广州",
+        r"廣州",
+        r"华盛顿",
+        r"華盛頓",
     )
 )
 # Case-sensitive so the word "us" in a sentence is not treated as the United States.
@@ -141,7 +141,7 @@ def flat_front_page(stories):
 
 if __name__ == "__main__":
     assert is_focus_place({"title": "Chip plant opens in Hong Kong", "publisher": "BBC News"})
-    assert is_focus_place({"title": "?啣??⊥?箸閬?"})
+    assert is_focus_place({"title": "新加坡推出新規則"})
     assert is_focus_place({"title": "U.S. regulators fine a bank"})
     assert is_focus_place({"title": "US stocks rise after the open"})
     assert not is_focus_place({"title": "The chipmaker added US$1 trillion"})

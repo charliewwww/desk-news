@@ -4,6 +4,7 @@ Existing summaries stay with their story URL. A feed that fails is skipped.
 The process exits 0 when stories.json contains at least one story.
 """
 
+import argparse
 import hashlib
 import html
 import json
@@ -13,6 +14,7 @@ import sys
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
@@ -475,75 +477,110 @@ def download_image(story_id, url, referer):
     return "/images/" + path.name
 
 
-def attach_front_images(stories, excerpt_path=None):
-    """Save a local picture for each front-page story. Keep existing files."""
+def _attach_single_image(story, excerpt_path=None):
+    title = (story.get("title") or "")[:70]
+    current = local_image_file(story.get("id") or "")
+    if current and image_width(current) >= MIN_SHARP_WIDTH and not excerpt_path:
+        story["image"] = "/images/" + current.name
+        print(f"KEEP  {story['image']} {image_width(current)}px {title}")
+        return None
+    candidates = []
+    feed_image = larger_image_url(story.get("image_url") or "")
+    if feed_image:
+        candidates.append(feed_image)
+    page_image = ""
+    excerpt = ""
+    if excerpt_path or not current or image_width(current) < MIN_SHARP_WIDTH:
+        try:
+            page_image, excerpt = fetch_page(story.get("url") or "")
+        except Exception as exc:
+            print(f"PAGE  {title}: {exc}", file=sys.stderr)
+        page_image = larger_image_url(page_image)
+        if page_image and page_image not in candidates:
+            candidates.append(page_image)
+    if candidates:
+        story["image_url"] = candidates[0]
+    excerpt_row = None
+    if excerpt_path:
+        excerpt_row = {
+            "id": story.get("id"),
+            "title": story.get("title"),
+            "publisher": story.get("publisher"),
+            "url": story.get("url"),
+            "description": story.get("description") or "",
+            "excerpt": excerpt,
+        }
+    saved = ""
+    for remote in candidates:
+        try:
+            saved = download_image(story["id"], remote, story.get("url") or remote)
+        except Exception as exc:
+            print(f"IMG   {title}: {exc}", file=sys.stderr)
+            saved = ""
+        current = local_image_file(story.get("id") or "")
+        if current and image_width(current) >= MIN_SHARP_WIDTH:
+            story["image_url"] = remote
+            saved = "/images/" + current.name
+            break
+    if not saved and current:
+        story["image"] = "/images/" + current.name
+        print(f"KEEP  {story['image']} {image_width(current)}px {title}")
+        return excerpt_row
+    if not saved:
+        print(f"NOIMG {title}")
+        return excerpt_row
+    story["image"] = saved
+    print(f"IMG   {saved} {image_width(IMAGE_DIR / Path(saved).name)}px {title}")
+    return excerpt_row
+
+
+def attach_front_images(stories, excerpt_path=None, max_workers=6):
+    """Save a local picture for each front-page story in parallel. Keep existing files."""
     from rank import flat_front_page
 
     front = {story.get("id") for story in flat_front_page(stories)}
+    targets = [story for story in stories if story.get("id") in front]
     excerpts = []
-    for story in stories:
-        if story.get("id") not in front:
-            continue
-        title = (story.get("title") or "")[:70]
-        current = local_image_file(story.get("id") or "")
-        if current and image_width(current) >= MIN_SHARP_WIDTH and not excerpt_path:
-            story["image"] = "/images/" + current.name
-            print(f"KEEP  {story['image']} {image_width(current)}px {title}")
-            continue
-        candidates = []
-        feed_image = larger_image_url(story.get("image_url") or "")
-        if feed_image:
-            candidates.append(feed_image)
-        page_image = ""
-        excerpt = ""
-        if excerpt_path or not current or image_width(current) < MIN_SHARP_WIDTH:
-            try:
-                page_image, excerpt = fetch_page(story.get("url") or "")
-            except Exception as exc:
-                print(f"PAGE  {title}: {exc}", file=sys.stderr)
-            page_image = larger_image_url(page_image)
-            if page_image and page_image not in candidates:
-                candidates.append(page_image)
-        if candidates:
-            story["image_url"] = candidates[0]
-        if excerpt_path:
-            excerpts.append(
-                {
-                    "id": story.get("id"),
-                    "title": story.get("title"),
-                    "publisher": story.get("publisher"),
-                    "url": story.get("url"),
-                    "description": story.get("description") or "",
-                    "excerpt": excerpt,
-                }
-            )
-        saved = ""
-        for remote in candidates:
-            try:
-                saved = download_image(story["id"], remote, story.get("url") or remote)
-            except Exception as exc:
-                print(f"IMG   {title}: {exc}", file=sys.stderr)
-                saved = ""
-            current = local_image_file(story.get("id") or "")
-            if current and image_width(current) >= MIN_SHARP_WIDTH:
-                story["image_url"] = remote
-                saved = "/images/" + current.name
-                break
-        if not saved and current:
-            story["image"] = "/images/" + current.name
-            print(f"KEEP  {story['image']} {image_width(current)}px {title}")
-            continue
-        if not saved:
-            print(f"NOIMG {title}")
-            continue
-        story["image"] = saved
-        print(f"IMG   {saved} {image_width(IMAGE_DIR / Path(saved).name)}px {title}")
+    if max_workers <= 1 or len(targets) <= 1:
+        for story in targets:
+            row = _attach_single_image(story, excerpt_path=excerpt_path)
+            if row is not None:
+                excerpts.append(row)
+    else:
+        with ThreadPoolExecutor(max_workers=min(max_workers, len(targets))) as pool:
+            futures = [pool.submit(_attach_single_image, story, excerpt_path) for story in targets]
+            for fut in futures:
+                row = fut.result()
+                if row is not None:
+                    excerpts.append(row)
     if excerpt_path:
         Path(excerpt_path).write_text(
             json.dumps(excerpts, ensure_ascii=False, indent=2),
             encoding="utf-8",
         )
         print(f"Wrote excerpts to {excerpt_path}")
+
+
+def prune_unused_images(stories, image_dir=None):
+    """Delete cached image files whose 16-hex story id is no longer in stories."""
+    directory = image_dir or IMAGE_DIR
+    if not directory.exists():
+        return 0
+    active_ids = {story.get("id") for story in stories if story.get("id")}
+    removed = 0
+    for path in directory.iterdir():
+        if not path.is_file() or path.name.startswith("."):
+            continue
+        stem = path.stem
+        if not re.fullmatch(r"[0-9a-f]{16}", stem):
+            continue
+        if stem not in active_ids:
+            try:
+                path.unlink()
+                removed += 1
+            except OSError:
+                pass
+    return removed
 
 
 def save_stories(stories):
@@ -583,7 +620,7 @@ def merge_story(by_url, item):
     by_url[key] = item
 
 
-def main():
+def main(max_workers=8, prune_images=True):
     feeds = load_json(FEEDS_PATH, [])
     previous = load_json(STORIES_PATH, {"stories": []})
     by_url = {}
@@ -601,11 +638,26 @@ def main():
     failed = []
     seen = set()
     successful_feeds = set()
-    for feed in feeds:
-        name = f"{feed.get('publisher')} ({feed.get('topic')})"
+
+    def _fetch_one(index, feed):
         try:
-            items = load_feed(feed)
+            return index, feed, load_feed(feed), None
         except Exception as exc:
+            return index, feed, None, exc
+
+    results = []
+    if max_workers <= 1 or len(feeds) <= 1:
+        results = [_fetch_one(i, feed) for i, feed in enumerate(feeds)]
+    else:
+        with ThreadPoolExecutor(max_workers=min(max_workers, len(feeds))) as pool:
+            futures = [pool.submit(_fetch_one, i, feed) for i, feed in enumerate(feeds)]
+            for fut in as_completed(futures):
+                results.append(fut.result())
+        results.sort(key=lambda row: row[0])
+
+    for _index, feed, items, exc in results:
+        name = f"{feed.get('publisher')} ({feed.get('topic')})"
+        if exc is not None:
             failed.append(f"{name}: {exc}")
             print(f"FAIL  {name}: {exc}", file=sys.stderr)
             continue
@@ -627,8 +679,13 @@ def main():
             continue
         kept.append(story)
     kept.sort(key=lambda story: story.get("published") or "", reverse=True)
-    attach_front_images(kept)
+    attach_front_images(kept, max_workers=min(max_workers, 6))
     save_stories(kept)
+
+    if prune_images:
+        pruned = prune_unused_images(kept)
+        if pruned:
+            print(f"Pruned {pruned} unused cached image(s).")
 
     print(f"Saved {len(kept)} stories to {STORIES_PATH}")
     print("Worked: " + ("; ".join(worked) if worked else "none"))
@@ -639,20 +696,22 @@ def main():
     return 0
 
 
-def images_only(excerpt_path=None):
+def images_only(excerpt_path=None, max_workers=6):
     payload = load_json(STORIES_PATH, {"stories": []})
     stories = payload.get("stories") or []
-    attach_front_images(stories, excerpt_path=excerpt_path)
+    attach_front_images(stories, excerpt_path=excerpt_path, max_workers=max_workers)
     save_stories(stories)
     print(f"Saved {len(stories)} stories to {STORIES_PATH}")
     return 0 if stories else 1
 
 
 if __name__ == "__main__":
-    if "--images" in sys.argv:
-        excerpt = ""
-        if "--excerpts" in sys.argv:
-            index = sys.argv.index("--excerpts")
-            excerpt = sys.argv[index + 1]
-        sys.exit(images_only(excerpt or None))
-    sys.exit(main())
+    parser = argparse.ArgumentParser(description="Fetch RSS feeds and cache front-page images for DESK.")
+    parser.add_argument("--images", action="store_true", help="Refresh front-page images only")
+    parser.add_argument("--excerpts", default="", help="Write front-page plain-text excerpts JSON to path")
+    parser.add_argument("--workers", type=int, default=8, help="Concurrent worker threads (default: 8)")
+    parser.add_argument("--no-prune", action="store_true", help="Skip deleting unused cached images")
+    cli = parser.parse_args()
+    if cli.images:
+        sys.exit(images_only(cli.excerpts or None, max_workers=max(1, cli.workers)))
+    sys.exit(main(max_workers=max(1, cli.workers), prune_images=not cli.no_prune))

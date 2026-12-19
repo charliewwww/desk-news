@@ -1,11 +1,14 @@
 """Local DESK front page. Reads data/stories.json on every request."""
 
+import argparse
 import json
+import shutil
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import urlsplit
 
-from rank import label_for, select_front_page
+from rank import flat_front_page, label_for, select_front_page
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"
@@ -85,14 +88,26 @@ def bi(en, zh):
     )
 
 
-def page_shell(title, body):
+def safe_http_url(url):
+    """Allow only http:// or https:// links on outbound story anchors."""
+    raw = (url or "").strip()
+    if not raw:
+        return ""
+    scheme = urlsplit(raw).scheme.lower()
+    if scheme not in {"http", "https"}:
+        return ""
+    return raw
+
+
+def page_shell(title, body, *, asset_prefix="/", home_href="/"):
+    css_href = f"{asset_prefix}assets/site.css"
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{escape(title)}</title>
-<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="{escape(css_href)}">
 <script>
 try {{
   if (localStorage.getItem("desk-lang") === "zh") {{
@@ -112,7 +127,7 @@ try {{
       <span class="opt">繁</span>
     </button>
   </div>
-  <a class="word" href="/">DESK</a>
+  <a class="word" href="{escape(home_href)}">DESK</a>
   <p class="mast-side mast-date">{bi(format_today(), format_today_zh())}</p>
 </header>
 {body}
@@ -145,12 +160,13 @@ try {{
 """
 
 
-def picture(story):
+def picture(story, *, asset_prefix="/"):
     src = (story.get("image") or "").strip()
     if not src.startswith("/images/"):
         return ""
+    resolved = asset_prefix + src.lstrip("/")
     return (
-        f'<img class="photo" src="{escape(src)}" alt="{escape(story.get("title") or "")}">'
+        f'<img class="photo" src="{escape(resolved)}" alt="{escape(story.get("title") or "")}">'
     )
 
 
@@ -209,14 +225,16 @@ def source_block(story, limit):
     return f'<p class="why">{escape(text)}</p>'
 
 
-def card(story, heading):
+def card(story, heading, *, asset_prefix="/", static_links=False):
     when = format_time(story.get("published"))
     meta = escape(story.get("publisher") or "")
     if when:
         meta = f"{meta} · {escape(when)}"
     topic = story.get("topic")
-    return f"""<a class="card" href="/story/{escape(story.get("id"))}">
-  {picture(story)}
+    sid = escape(story.get("id"))
+    href = f"story/{sid}/index.html" if static_links else f"/story/{sid}"
+    return f"""<a class="card" href="{href}">
+  {picture(story, asset_prefix=asset_prefix)}
   <p class="kicker">{bi(label_for(topic), LABELS_ZH.get(topic, ""))}</p>
   <{heading}>{bi(shown_title(story), shown_title_zh(story))}</{heading}>
   {why_block(story)}
@@ -226,19 +244,26 @@ def card(story, heading):
 </a>"""
 
 
-def render_front(payload):
+def render_front(payload, *, asset_prefix="/", home_href="/", static_links=False):
     stories = payload.get("stories") or []
     lead, _lead_topic, sections = select_front_page(stories)
     if lead is None:
         body = f"""<p class="empty">{bi("No stories yet. Run refresh.cmd, then reload this page.", "還沒有新聞。請先執行 refresh.cmd，然後重新載入。")}</p>"""
-        return page_shell("DESK", body)
+        return page_shell("DESK", body, asset_prefix=asset_prefix, home_href=home_href)
 
-    parts = ['<main>', card(lead, "h1").replace('class="card"', 'class="card lead"', 1)]
+    parts = [
+        "<main>",
+        card(lead, "h1", asset_prefix=asset_prefix, static_links=static_links).replace(
+            'class="card"', 'class="card lead"', 1
+        ),
+    ]
     by_topic = {topic: (label, group) for topic, label, group in sections}
 
     def section_html(topic):
         label, group = by_topic[topic]
-        cards = "\n".join(card(story, "h3") for story in group)
+        cards = "\n".join(
+            card(story, "h3", asset_prefix=asset_prefix, static_links=static_links) for story in group
+        )
         layout = "list" if topic in {"science", "sports", "other"} else "stack"
         return f"""<section id="{escape(topic)}">
   <h2 class="section-name">{bi(label, LABELS_ZH.get(topic, ""))}</h2>
@@ -278,7 +303,7 @@ def render_front(payload):
         + "</p></footer>"
     )
     parts.append("</main>")
-    return page_shell("DESK", "\n".join(parts))
+    return page_shell("DESK", "\n".join(parts), asset_prefix=asset_prefix, home_href=home_href)
 
 
 def facts_block(story):
@@ -296,25 +321,64 @@ def facts_block(story):
     )
 
 
-def render_story(story):
+def render_story(story, *, asset_prefix="/", home_href="/"):
     when = format_time(story.get("published"))
     meta = escape(story.get("publisher") or "")
     if when:
         meta = f"{meta} · {escape(when)}"
     topic = story.get("topic")
+    safe_url = safe_http_url(story.get("url"))
+    original_link = (
+        f'<p class="original-line"><a class="original" href="{escape(safe_url)}" target="_blank" rel="noreferrer noopener">{bi("Read the original story", "閱讀原文")}</a></p>'
+        if safe_url
+        else ""
+    )
     body = f"""<main class="story-page">
-<p class="back"><a href="/">{bi("Front page", "頭版")}</a></p>
+<p class="back"><a href="{escape(home_href)}">{bi("Front page", "頭版")}</a></p>
 <p class="kicker">{bi(label_for(topic), LABELS_ZH.get(topic, ""))}</p>
 <h1>{bi(shown_title(story), shown_title_zh(story))}</h1>
 {why_block(story)}
 {source_block(story, 900)}
 {meters_block(story)}
-{picture(story)}
+{picture(story, asset_prefix=asset_prefix)}
 {facts_block(story)}
 <p class="meta">{meta}</p>
-<p class="original-line"><a class="original" href="{escape(story.get("url"))}" target="_blank" rel="noreferrer noopener">{bi("Read the original story", "閱讀原文")}</a></p>
+{original_link}
 </main>"""
-    return page_shell(f"{shown_title(story)} — DESK", body)
+    return page_shell(f"{shown_title(story)} — DESK", body, asset_prefix=asset_prefix, home_href=home_href)
+
+
+def export_static(out_dir, *, stories_path=None):
+    """Build a standalone static HTML/CSS edition (e.g. for GitHub Pages)."""
+    out = Path(out_dir)
+    source = Path(stories_path) if stories_path else STORIES_PATH
+    payload = json.loads(source.read_text(encoding="utf-8")) if source.exists() else {"updated": "", "stories": []}
+
+    (out / "assets").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(CSS_PATH, out / "assets" / "site.css")
+
+    front_html = render_front(payload, asset_prefix="./", home_href="./index.html", static_links=True)
+    (out / "index.html").write_text(front_html, encoding="utf-8")
+
+    front_stories = flat_front_page(payload.get("stories") or [])
+    for story in front_stories:
+        sid = (story.get("id") or "").strip()
+        if not sid:
+            continue
+        story_dir = out / "story" / sid
+        story_dir.mkdir(parents=True, exist_ok=True)
+        story_html = render_story(story, asset_prefix="../../", home_href="../../index.html")
+        (story_dir / "index.html").write_text(story_html, encoding="utf-8")
+
+        img = (story.get("image") or "").strip()
+        if img.startswith("/images/"):
+            img_name = Path(img).name
+            src_img = IMAGE_DIR / img_name
+            if src_img.is_file():
+                (out / "images").mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src_img, out / "images" / img_name)
+
+    return out
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -396,9 +460,27 @@ class Server(ThreadingHTTPServer):
     allow_reuse_address = True
 
 
-def main():
-    server = Server((HOST, PORT), Handler)
-    print(f"DESK at http://{HOST}:{PORT}", flush=True)
+def main(argv=None):
+    global STORIES_PATH
+    parser = argparse.ArgumentParser(description="Serve or export DESK bilingual news front page.")
+    parser.add_argument("--host", default=HOST, help=f"Bind host (default: {HOST})")
+    parser.add_argument("--port", type=int, default=PORT, help=f"Bind port (default: {PORT})")
+    parser.add_argument("--stories", type=Path, default=None, help="Override path to stories.json")
+    parser.add_argument(
+        "--export-static",
+        type=Path,
+        default=None,
+        help="Export a standalone static HTML/CSS site to this folder instead of starting HTTP server",
+    )
+    args = parser.parse_args(argv)
+    if args.stories is not None:
+        STORIES_PATH = args.stories
+    if args.export_static is not None:
+        out = export_static(args.export_static, stories_path=STORIES_PATH)
+        print(f"Exported static DESK edition to {out}", flush=True)
+        return
+    server = Server((args.host, args.port), Handler)
+    print(f"DESK at http://{args.host}:{args.port}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -212,6 +212,18 @@ html[data-lang="zh"] .colophon {
 .lead .why,
 .lead .meta { grid-column: 2; }
 
+.lead:not(:has(.photo)) {
+  grid-template-columns: 1fr;
+}
+
+.lead:not(:has(.photo)) > * {
+  grid-column: 1;
+}
+
+.lead:not(:has(.photo)) h1 {
+  max-width: 22em;
+}
+
 .lead .meters {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.85rem 1.15rem;

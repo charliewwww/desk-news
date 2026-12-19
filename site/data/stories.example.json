@@ -4,52 +4,212 @@
     {
       "id": "demo000000000001",
       "url": "https://example.com/hk-local-inference-benchmark",
-      "title": "Sample: Hong Kong teams test on-premise open-weight models for document workflows",
-      "plain": "Hong Kong teams test local AI models to keep sensitive files off public clouds",
-      "plain_zh": "香港團隊測試本地 AI 模型，避免機密文件上傳至公有雲",
-      "why": "Running compact quantized models locally cuts recurring API bills and avoids cross-border data transfer concerns.",
-      "why_zh": "在本地運行輕量量化模型可減少持續 API 開支，並避免跨境資料傳輸顧慮。",
+      "title": "Hong Kong engineering teams benchmark on-premise open-weight models for document workflows",
+      "plain": "Hong Kong teams benchmark local AI models to keep sensitive files off public clouds",
+      "plain_zh": "香港團隊評測本地開源 AI 模型，讓機密文件免上傳公有雲",
+      "why": "Running quantized 7B–32B models inside private networks removes per-token API exposure while keeping sub-second classification speed.",
+      "why_zh": "於私有網絡運行量化 7B 至 32B 模型可免除公有雲資料外洩風險，同時維持亞秒級分類速度。",
       "compare": [
         {
           "value": "42 tok/s",
           "label": "single local GPU throughput",
-          "value_zh": "每秒 42 tokens",
-          "label_zh": "單張本地 GPU 吞吐量"
+          "value_zh": "42 tok/s",
+          "label_zh": "單張本地 GPU 吞吐速度"
+        },
+        {
+          "value": "0 bytes",
+          "label": "sent to external APIs",
+          "value_zh": "0 位元組",
+          "label_zh": "傳送至外部 API 資料量"
+        },
+        {
+          "value": "83%+",
+          "label": "33-class routing F1",
+          "value_zh": "83%+",
+          "label_zh": "33 類別分流 F1 分數"
         }
       ],
       "facts": [
-        "All processing runs inside local infrastructure with zero outbound API calls.",
-        "Teams evaluate retrieval precision and latency before moving past pilot stage."
+        "All retrieval and classification runs inside containerized local infrastructure.",
+        "Teams benchmark accuracy, VRAM footprint, and tail latency before production rollout.",
+        "Strict source citation gates reject answers that drift from retrieved records."
       ],
       "facts_zh": [
-        "所有運算均於本地架構內完成，無對外 API 呼叫。",
-        "團隊在試點階段會先量度檢索準確率與延遲。"
+        "所有檢索與分類流程均於本地容器架構內運行。",
+        "團隊在投產前會先基準測試準確率、顯存佔用及尾延遲。",
+        "嚴格引用驗證關卡會攔截偏離原始紀錄的輸出。"
       ],
-      "description": "Sample technology lead story illustrating bilingual plain-language cards.",
-      "publisher": "Sample Tech Desk",
+      "description": "Sample lead technology story illustrating DESK's bilingual front page and comparative figures.",
+      "publisher": "Sample Tech Review",
       "topic": "technology",
-      "published": "2026-12-19T07:30:00Z",
+      "published": "2026-12-19T07:45:00Z",
       "language": "en"
     },
     {
       "id": "demo000000000002",
-      "url": "https://example.com/asia-supply-chain-update",
-      "title": "Sample: Regional logistics operators adopt automated inbox triage",
-      "plain": "Logistics teams automate email sorting across bilingual shipping desks",
-      "plain_zh": "物流團隊以自動化分類整理中英夾雜的營運電郵",
-      "why": "Routing rate inquiries and booking updates automatically reduces response time during peak shipping windows.",
-      "why_zh": "自動分流報價查詢與訂艙改動，有助在貨運高峰期縮短回覆時間。",
-      "compare": [],
+      "url": "https://example.com/zero-dependency-local-tools",
+      "title": "Developers return to single-file standard-library tools for personal workflows",
+      "plain": "Engineers embrace zero-dependency standard-library utilities for durable personal software",
+      "plain_zh": "工程師回歸零依賴標準函式庫工具，打造長壽個人軟件",
+      "why": "Tools built strictly on Python's standard library avoid package rot and open instantly offline years later.",
+      "why_zh": "純以 Python 標準函式庫撰寫的工具免受套件相依損壞影響，數年後仍可離線即時啟動。",
+      "compare": [
+        {
+          "value": "0",
+          "label": "third-party packages required",
+          "value_zh": "0 個",
+          "label_zh": "所需第三方套件"
+        }
+      ],
       "facts": [
-        "Incoming emails are tagged by topic, urgency, and language before staff review."
+        "Eliminating build steps lets users run the entire app with a single interpreter command.",
+        "Atomic file writes keep local JSON state safe across concurrent reads."
       ],
       "facts_zh": [
-        "收到的電郵會先按主題、緊急程度與語言分類，再交由職員審閱。"
+        "省去編譯建置步驟，單一指令即可執行完整程式。",
+        "原子化寫檔確保並行讀取時本地 JSON 狀態不被破壞。"
       ],
-      "description": "Sample business card showing graceful fallback when no figures are reported.",
-      "publisher": "Sample Business Wire",
+      "description": "Sample technology story.",
+      "publisher": "Sample Systems Journal",
+      "topic": "technology",
+      "published": "2026-12-19T07:10:00Z",
+      "language": "en"
+    },
+    {
+      "id": "demo000000000003",
+      "url": "https://example.com/singapore-cross-border-ai-governance",
+      "title": "Singapore and regional regulators align evaluation rules for enterprise AI pilots",
+      "plain": "Asia-Pacific regulators push measurable accuracy logs for enterprise AI systems",
+      "plain_zh": "亞太監管機構推動企業 AI 系統建立可量度準確率紀錄",
+      "why": "Clear audit trails and point-in-time testing help financial and legal teams move past pilot paralysis.",
+      "why_zh": "清晰的審計軌跡與時間點回測有助金融及法律團隊跨過試點瓶頸。",
+      "compare": [
+        {
+          "value": "90 days",
+          "label": "audit retention baseline",
+          "value_zh": "90 天",
+          "label_zh": "基本審計保存期"
+        }
+      ],
+      "facts": [
+        "Guidance stresses reproducible evaluation datasets over marketing benchmarks.",
+        "Human-in-the-loop review remains standard for client-facing drafts."
+      ],
+      "facts_zh": [
+        "指引強調可重現評測集，而非宣傳式基準數據。",
+        "對外回覆草稿仍以人工覆核為標準做法。"
+      ],
+      "description": "Sample regional technology story.",
+      "publisher": "Sample Asia Wire",
+      "topic": "technology",
+      "published": "2026-12-19T06:50:00Z",
+      "language": "en"
+    },
+    {
+      "id": "demo000000000004",
+      "url": "https://example.com/hk-logistics-inbox-triage",
+      "title": "Hong Kong freight desks cut quote response times with bilingual inbox routing",
+      "plain": "Hong Kong logistics teams speed up shipping quotes using automated bilingual triage",
+      "plain_zh": "香港貨運團隊以雙語電郵自動分流加快報價回覆",
+      "why": "Sorting rate queries, booking edits, and customs alerts automatically frees operators during peak container windows.",
+      "why_zh": "自動區分運費查詢、訂艙改動及報關警示，減輕高峰期營運人員負擔。",
+      "compare": [
+        {
+          "value": "2.4 hrs",
+          "label": "saved per operator daily",
+          "value_zh": "2.4 小時",
+          "label_zh": "每位營運員每日節省時間"
+        }
+      ],
+      "facts": [
+        "Shared desks process mixed English and Traditional Chinese threads.",
+        "Systems start in shadow draft mode before enabling routing rules."
+      ],
+      "facts_zh": [
+        "共用信箱每日處理大量中英夾雜電郵往來。",
+        "系統先以草稿及影子模式試運行，再啟用分流規則。"
+      ],
+      "description": "Sample Hong Kong business story.",
+      "publisher": "Sample Trade Desk",
       "topic": "business",
-      "published": "2026-12-19T06:45:00Z",
+      "published": "2026-12-19T06:30:00Z",
+      "language": "en"
+    },
+    {
+      "id": "demo000000000005",
+      "url": "https://example.com/solid-state-grid-storage",
+      "title": "Coastal battery lab tests high-cycle sodium cells for urban peak shaving",
+      "plain": "Grid researchers test long-life sodium batteries built for dense urban substations",
+      "plain_zh": "電網研究員測試高循環壽命鈉離子電池以支援高密度市區變電站",
+      "why": "Non-flammable chemistry lowers fire-spacing constraints inside tightly packed commercial districts.",
+      "why_zh": "不易燃化學配方可降低高密度商業區內的消防間距限制。",
+      "compare": [
+        {
+          "value": "6,000",
+          "label": "tested charge cycles",
+          "value_zh": "6,000 次",
+          "label_zh": "實測充放電循環"
+        }
+      ],
+      "facts": [
+        "Cells retained over 85% nominal capacity across accelerated thermal trials."
+      ],
+      "facts_zh": [
+        "電池於加速耐熱測試中仍維持超過 85% 額定容量。"
+      ],
+      "description": "Sample science story.",
+      "publisher": "Sample Science Digest",
+      "topic": "science",
+      "published": "2026-12-19T05:50:00Z",
+      "language": "en"
+    },
+    {
+      "id": "demo000000000006",
+      "url": "https://example.com/hk-trail-ultramarathon",
+      "title": "Runners tackle crisp winter conditions across Hong Kong's coastal ridge course",
+      "plain": "Cool dry weather sets fast splits across Hong Kong's winter ridge trail race",
+      "plain_zh": "清涼乾燥天氣助跑手於香港冬季山徑賽刷新分段時間",
+      "why": "Low humidity cut mid-race hydration stops and helped lead packs break prior course splits.",
+      "why_zh": "低濕度減少途中補水時間，前領跑手紛紛打破過往分段紀錄。",
+      "compare": [
+        {
+          "value": "100 km",
+          "label": "total ridge distance",
+          "value_zh": "100 公里",
+          "label_zh": "山徑總賽程"
+        }
+      ],
+      "facts": [
+        "Volunteers staffed 10 checkpoints across Sai Kung and Kowloon ridges."
+      ],
+      "facts_zh": [
+        "義工於西貢及九龍山脊設立 10 個補給檢查站。"
+      ],
+      "description": "Sample sports story.",
+      "publisher": "Sample Sports Wire",
+      "topic": "sports",
+      "published": "2026-12-19T05:20:00Z",
+      "language": "en"
+    },
+    {
+      "id": "demo000000000007",
+      "url": "https://example.com/victoria-harbour-promenade-walk",
+      "title": "Connected waterfront walkways open new continuous harborfront loop in Hong Kong",
+      "plain": "New promenade links open a continuous walking loop along Hong Kong's harborfront",
+      "plain_zh": "新海濱連接段啟用，貫通香港連綿維港步行路線",
+      "why": "Unbroken shaded paths turn disconnected piers into a single commuter and evening running corridor.",
+      "why_zh": "連貫遮蔭步道把原本分散的碼頭串聯成日常通勤及夜跑走廊。",
+      "compare": [],
+      "facts": [
+        "Public seating and water fountains were added along the newly opened stretch."
+      ],
+      "facts_zh": [
+        "新開放路段增設公共休憩座椅及飲水機。"
+      ],
+      "description": "Sample general Hong Kong story showing clean card fallback when no figures are reported.",
+      "publisher": "Sample City Desk",
+      "topic": "other",
+      "published": "2026-12-19T04:30:00Z",
       "language": "en"
     }
   ]
