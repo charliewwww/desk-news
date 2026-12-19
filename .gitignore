@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+site/data/stories.json
+site/data/images/*
+!site/data/images/.gitkeep
+.DS_Store
+Thumbs.db

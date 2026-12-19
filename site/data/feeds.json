@@ -1,0 +1,97 @@
+[
+  {
+    "publisher": "MIT Technology Review",
+    "topic": "technology",
+    "url": "https://www.technologyreview.com/feed/"
+  },
+  {
+    "publisher": "Ars Technica",
+    "topic": "technology",
+    "url": "https://feeds.arstechnica.com/arstechnica/index"
+  },
+  {
+    "publisher": "The Verge",
+    "topic": "technology",
+    "url": "https://www.theverge.com/rss/index.xml"
+  },
+  {
+    "publisher": "South China Morning Post",
+    "topic": "technology",
+    "url": "https://www.scmp.com/rss/36/feed"
+  },
+  {
+    "publisher": "BBC Business",
+    "topic": "business",
+    "url": "https://feeds.bbci.co.uk/news/business/rss.xml"
+  },
+  {
+    "publisher": "South China Morning Post",
+    "topic": "business",
+    "url": "https://www.scmp.com/rss/92/feed"
+  },
+  {
+    "publisher": "Channel NewsAsia",
+    "topic": "business",
+    "url": "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml&category=6936"
+  },
+  {
+    "publisher": "Nature",
+    "topic": "science",
+    "url": "https://www.nature.com/nature.rss"
+  },
+  {
+    "publisher": "BBC Science",
+    "topic": "science",
+    "url": "https://feeds.bbci.co.uk/news/science_and_environment/rss.xml"
+  },
+  {
+    "publisher": "Science",
+    "topic": "science",
+    "url": "https://www.science.org/rss/news_current.xml"
+  },
+  {
+    "publisher": "BBC Sport",
+    "topic": "sports",
+    "url": "https://feeds.bbci.co.uk/sport/rss.xml"
+  },
+  {
+    "publisher": "South China Morning Post",
+    "topic": "sports",
+    "url": "https://www.scmp.com/rss/95/feed"
+  },
+  {
+    "publisher": "Channel NewsAsia",
+    "topic": "sports",
+    "url": "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml&category=10296"
+  },
+  {
+    "publisher": "BBC News",
+    "topic": "other",
+    "url": "https://feeds.bbci.co.uk/news/rss.xml"
+  },
+  {
+    "publisher": "NPR",
+    "topic": "other",
+    "url": "https://feeds.npr.org/1001/rss.xml"
+  },
+  {
+    "publisher": "RTHK",
+    "topic": "other",
+    "url": "https://rthk.hk/rthk/news/rss/e_expressnews_elocal.xml"
+  },
+  {
+    "publisher": "RTHK",
+    "topic": "other",
+    "url": "https://rthk.hk/rthk/news/rss/e_expressnews_egreaterchina.xml"
+  },
+  {
+    "publisher": "Channel NewsAsia",
+    "topic": "other",
+    "url": "https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml"
+  },
+  {
+    "publisher": "BBC News Chinese",
+    "topic": "other",
+    "url": "https://feeds.bbci.co.uk/zhongwen/trad/rss.xml"
+  }
+]

@@ -1,0 +1,56 @@
+{
+  "updated": "2026-12-19T08:00:00Z",
+  "stories": [
+    {
+      "id": "demo000000000001",
+      "url": "https://example.com/hk-local-inference-benchmark",
+      "title": "Sample: Hong Kong teams test on-premise open-weight models for document workflows",
+      "plain": "Hong Kong teams test local AI models to keep sensitive files off public clouds",
+      "plain_zh": "香港團隊測試本地 AI 模型，避免機密文件上傳至公有雲",
+      "why": "Running compact quantized models locally cuts recurring API bills and avoids cross-border data transfer concerns.",
+      "why_zh": "在本地運行輕量量化模型可減少持續 API 開支，並避免跨境資料傳輸顧慮。",
+      "compare": [
+        {
+          "value": "42 tok/s",
+          "label": "single local GPU throughput",
+          "value_zh": "每秒 42 tokens",
+          "label_zh": "單張本地 GPU 吞吐量"
+        }
+      ],
+      "facts": [
+        "All processing runs inside local infrastructure with zero outbound API calls.",
+        "Teams evaluate retrieval precision and latency before moving past pilot stage."
+      ],
+      "facts_zh": [
+        "所有運算均於本地架構內完成，無對外 API 呼叫。",
+        "團隊在試點階段會先量度檢索準確率與延遲。"
+      ],
+      "description": "Sample technology lead story illustrating bilingual plain-language cards.",
+      "publisher": "Sample Tech Desk",
+      "topic": "technology",
+      "published": "2026-12-19T07:30:00Z",
+      "language": "en"
+    },
+    {
+      "id": "demo000000000002",
+      "url": "https://example.com/asia-supply-chain-update",
+      "title": "Sample: Regional logistics operators adopt automated inbox triage",
+      "plain": "Logistics teams automate email sorting across bilingual shipping desks",
+      "plain_zh": "物流團隊以自動化分類整理中英夾雜的營運電郵",
+      "why": "Routing rate inquiries and booking updates automatically reduces response time during peak shipping windows.",
+      "why_zh": "自動分流報價查詢與訂艙改動，有助在貨運高峰期縮短回覆時間。",
+      "compare": [],
+      "facts": [
+        "Incoming emails are tagged by topic, urgency, and language before staff review."
+      ],
+      "facts_zh": [
+        "收到的電郵會先按主題、緊急程度與語言分類，再交由職員審閱。"
+      ],
+      "description": "Sample business card showing graceful fallback when no figures are reported.",
+      "publisher": "Sample Business Wire",
+      "topic": "business",
+      "published": "2026-12-19T06:45:00Z",
+      "language": "en"
+    }
+  ]
+}
