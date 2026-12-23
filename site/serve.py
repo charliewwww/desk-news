@@ -230,10 +230,12 @@ try {{
       <span class="opt">EN</span>
       <span class="opt">繁</span>
     </button>
-    {front_tools}
   </div>
   <a class="word" href="{escape(home_href)}">DESK</a>
-  <p class="mast-side mast-date">{bi(format_today(), format_today_zh())}</p>
+  <div class="mast-right">
+    <p class="mast-side mast-date">{bi(format_today(), format_today_zh())}</p>
+    {f'<div class="mast-actions">{front_tools}</div>' if front_tools else ''}
+  </div>
 </header>
 {body}
 </div>

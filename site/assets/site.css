@@ -136,6 +136,24 @@ html[data-lang="zh"] .colophon {
 
 .mast-date { text-align: right; }
 
+.mast-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.42rem;
+  margin-bottom: 0.35rem;
+}
+
+.mast-right .mast-date { margin: 0; }
+
+.mast-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}
+
 .kicker {
   display: flex;
   flex-wrap: wrap;
@@ -509,6 +527,16 @@ a.lead { display: grid; }
     margin-bottom: 0.2rem;
   }
 
+  .mast-right {
+    align-items: center;
+    margin-bottom: 0;
+  }
+
+  .mast-actions {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
   .mast-date { text-align: center; }
 
   .word { font-size: 3rem; }
@@ -547,6 +575,7 @@ a.lead { display: grid; }
   body { background: #fff; color: #000; font-size: 10pt; }
   .wrap { max-width: none; padding: 0; }
   .mast-tools,
+  .mast-actions,
   .save-btn,
   #story-save-btn,
   .back { display: none !important; }
