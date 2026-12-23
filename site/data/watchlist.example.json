@@ -1,0 +1,13 @@
+{
+  "marketpulse_url": "http://localhost:3000",
+  "tickers": {
+    "NVDA": ["nvidia", "nvda"],
+    "MSFT": ["microsoft", "msft"],
+    "LLY": ["eli lilly", "lilly"],
+    "TSM": ["tsmc", "taiwan semiconductor"],
+    "0700.HK": ["tencent", "騰訊"],
+    "9988.HK": ["alibaba", "阿里巴巴"],
+    "1299.HK": ["aia group", "友邦"],
+    "0005.HK": ["hsbc", "滙豐", "匯豐"]
+  }
+}

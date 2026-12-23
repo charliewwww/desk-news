@@ -2,13 +2,20 @@
 
 Reads site/data/stories.json, selects unenriched front-page stories (or all
 matching stories), calls any local Ollama / vLLM / OpenAI-compatible endpoint
-using Python's standard library only, validates grounded figures against source
-text, and writes bilingual (EN + Traditional Chinese) fields atomically.
+concurrently using Python's standard library only, strips `<think>...</think>`
+reasoning blocks, validates grounded figures against source text, checks Hong
+Kong Traditional Chinese purity (with 1 automatic correction retry if
+Simplified Chinese leaks), and writes bilingual fields atomically.
+
+Also includes a zero-dependency `--eval` scoring harness (`score_enrichment`)
+to benchmark local models on schema completeness, figure grounding, conciseness,
+and Traditional Chinese purity.
 """
 
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import os
 import re
@@ -22,6 +29,7 @@ from refresh import STORIES_PATH, load_json, save_stories
 
 DEFAULT_API_BASE = "http://127.0.0.1:11434/v1"
 DEFAULT_MODEL = "qwen2.5:7b"
+DEFAULT_WORKERS = 3
 
 SYSTEM_PROMPT = """You are a concise, strict bilingual news editor for DESK.
 Write plain, active-voice sentences (short, one idea each, zero hype).
@@ -52,6 +60,17 @@ Hard rules:
 """
 
 _NUMBER_TOKEN = re.compile(r"\d+(?:[.,]\d+)?")
+_THINK_BLOCK_RE = re.compile(r"<think>.*?</think>", flags=re.I | re.S)
+_UNCLOSED_THINK_RE = re.compile(r"<think>.*$", flags=re.I | re.S)
+
+# High-signal Simplified-only characters that should never appear in Hong Kong
+# Traditional Chinese editorial copy.
+_SIMPLIFIED_ONLY_CHARS = frozenset(
+    "国发体为这们个过时会开关经济产业际东车机电"
+    "脑网络讯资银币亿实现导术项应报场长门问间动务"
+    "员议论证识计设许语调谈质贸费赛输运进远选还达适"
+    "医铁错钱险陆难离虽领题额馆马验龙"
+)
 
 
 def _extract_numbers(text: str) -> set[str]:
@@ -67,9 +86,39 @@ def _extract_numbers(text: str) -> set[str]:
     return tokens
 
 
+def strip_reasoning_tags(raw_text: str) -> str:
+    """Remove `<think>...</think>` blocks emitted by reasoning models (e.g. qwen3.5)."""
+    text = raw_text or ""
+    text = _THINK_BLOCK_RE.sub("", text)
+    text = _UNCLOSED_THINK_RE.sub("", text)
+    return text.strip()
+
+
+def detect_simplified_chars(text: str) -> list[str]:
+    """Return sorted unique Simplified-only characters leaked into Traditional Chinese text."""
+    if not text:
+        return []
+    found = {ch for ch in text if ch in _SIMPLIFIED_ONLY_CHARS}
+    return sorted(found)
+
+
+def detect_simplified_in_enrichment(cleaned: dict) -> list[str]:
+    """Check all Traditional Chinese enrichment fields for leaked Simplified characters."""
+    chunks = [
+        cleaned.get("plain_zh") or "",
+        cleaned.get("why_zh") or "",
+        *(cleaned.get("facts_zh") or []),
+    ]
+    for row in cleaned.get("compare") or []:
+        if isinstance(row, dict):
+            chunks.append(row.get("value_zh") or "")
+            chunks.append(row.get("label_zh") or "")
+    return detect_simplified_chars(" ".join(chunks))
+
+
 def extract_json_object(raw_text: str) -> dict:
-    """Parse a JSON object from raw model output, tolerating code fences."""
-    text = (raw_text or "").strip()
+    """Parse a JSON object from raw model output, tolerating `<think>` tags and code fences."""
+    text = strip_reasoning_tags(raw_text)
     if text.startswith("```"):
         text = re.sub(r"^```(?:json)?\s*", "", text, flags=re.I)
         text = re.sub(r"\s*```$", "", text)
@@ -77,7 +126,11 @@ def extract_json_object(raw_text: str) -> dict:
     end = text.rfind("}")
     if start == -1 or end == -1 or end <= start:
         raise ValueError("No JSON object found in LLM response")
-    parsed = json.loads(text[start : end + 1])
+    snippet = text[start : end + 1]
+    try:
+        parsed = json.loads(snippet)
+    except json.JSONDecodeError:
+        parsed = json.loads(snippet, strict=False)
     if not isinstance(parsed, dict):
         raise ValueError("LLM response JSON is not an object")
     return parsed
@@ -145,6 +198,44 @@ def validate_enrichment(candidate: dict, source_text: str) -> dict:
     }
 
 
+def score_enrichment(cleaned: dict, source_text: str) -> dict:
+    """Grade one enrichment output on schema, grounding, conciseness, and HK Traditional purity."""
+    source_nums = _extract_numbers(source_text)
+    schema_fields = ("plain", "plain_zh", "why", "why_zh")
+    schema_present = sum(1 for k in schema_fields if (cleaned.get(k) or "").strip())
+    schema_score = schema_present / len(schema_fields)
+
+    compare = cleaned.get("compare") or []
+    grounded_ok = 0
+    for row in compare:
+        nums = _extract_numbers(str(row.get("value") or ""))
+        if nums and nums.issubset(source_nums):
+            grounded_ok += 1
+    grounding_score = 1.0 if not compare else grounded_ok / len(compare)
+
+    why_words = len((cleaned.get("why") or "").split())
+    concise_ok = 1 <= why_words <= 32
+    leaked_simplified = detect_simplified_in_enrichment(cleaned)
+    zh_pure = len(leaked_simplified) == 0
+
+    composite = round(
+        0.35 * schema_score
+        + 0.30 * grounding_score
+        + 0.15 * (1.0 if concise_ok else 0.5)
+        + 0.20 * (1.0 if zh_pure else 0.0),
+        3,
+    )
+    return {
+        "score": composite,
+        "schema_score": round(schema_score, 3),
+        "grounding_score": round(grounding_score, 3),
+        "why_words": why_words,
+        "concise_ok": concise_ok,
+        "zh_pure": zh_pure,
+        "leaked_simplified": leaked_simplified,
+    }
+
+
 def build_user_prompt(story: dict) -> str:
     parts = [
         f"Publisher: {story.get('publisher') or 'Unknown'}",
@@ -195,6 +286,53 @@ def call_openai_compatible(
     return str(message.get("content") or "")
 
 
+def enrich_single_story(
+    story: dict,
+    *,
+    api_base: str,
+    model: str,
+    api_key: str,
+    retry_simplified: bool = True,
+) -> tuple[dict, dict]:
+    """Call LLM, validate grounded figures, and auto-retry once if Simplified Chinese leaks."""
+    source_text = f"{story.get('title') or ''} {story.get('description') or ''}"
+    prompt = build_user_prompt(story)
+    raw = call_openai_compatible(
+        api_base=api_base,
+        model=model,
+        api_key=api_key,
+        user_prompt=prompt,
+    )
+    parsed = extract_json_object(raw)
+    cleaned = validate_enrichment(parsed, source_text)
+
+    leaked = detect_simplified_in_enrichment(cleaned)
+    if retry_simplified and leaked:
+        nudge = (
+            f"{prompt}\n\n"
+            f"IMPORTANT CORRECTION: Your previous Traditional Chinese output contained Simplified "
+            f"characters ({', '.join(leaked[:8])}). Rewrite using pure Hong Kong Traditional "
+            f"Chinese (繁體中文) only."
+        )
+        try:
+            retry_raw = call_openai_compatible(
+                api_base=api_base,
+                model=model,
+                api_key=api_key,
+                user_prompt=nudge,
+            )
+            retry_cleaned = validate_enrichment(extract_json_object(retry_raw), source_text)
+            if retry_cleaned["plain"] and retry_cleaned["why"]:
+                if len(detect_simplified_in_enrichment(retry_cleaned)) < len(leaked):
+                    cleaned = retry_cleaned
+        except (urllib.error.URLError, ValueError, KeyError, json.JSONDecodeError, OSError):
+            pass
+
+    if not cleaned["plain"] or not cleaned["why"]:
+        raise ValueError("Enrichment missing required plain/why fields")
+    return cleaned, score_enrichment(cleaned, source_text)
+
+
 def needs_enrichment(story: dict, *, force: bool = False) -> bool:
     if force:
         return True
@@ -235,6 +373,12 @@ def main(argv: list[str] | None = None) -> int:
         help="Optional Bearer token (not needed for local Ollama)",
     )
     parser.add_argument(
+        "--workers",
+        type=int,
+        default=DEFAULT_WORKERS,
+        help=f"Concurrent LLM workers (default: {DEFAULT_WORKERS})",
+    )
+    parser.add_argument(
         "--all",
         action="store_true",
         help="Enrich all unenriched stories instead of only front-page stories",
@@ -242,42 +386,90 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--force", action="store_true", help="Re-enrich stories even if already populated")
     parser.add_argument("--limit", type=int, default=15, help="Max stories to process per run (default: 15)")
     parser.add_argument("--dry-run", action="store_true", help="Show target stories without calling the model")
+    parser.add_argument(
+        "--eval",
+        action="store_true",
+        help="Score already-enriched stories on schema, figure grounding, conciseness, and HK Traditional purity",
+    )
     args = parser.parse_args(argv)
 
     payload = load_json(args.stories, {"stories": []})
     stories = payload.get("stories") or []
+
+    if args.eval:
+        pool = flat_front_page(stories) if not args.all else stories
+        if args.limit > 0:
+            pool = pool[: args.limit]
+        reports = [
+            (s, score_enrichment(s, f"{s.get('title') or ''} {s.get('description') or ''}"))
+            for s in pool
+        ]
+        if not reports:
+            print("No stories to evaluate.")
+            return 0
+        avg = sum(r["score"] for _, r in reports) / len(reports)
+        pure = sum(1 for _, r in reports if r["zh_pure"])
+        grounded = sum(1 for _, r in reports if r["grounding_score"] == 1.0)
+        print(
+            f"DESK Eval ({len(reports)} stories): avg={avg:.3f} | "
+            f"grounded={grounded}/{len(reports)} | zh_pure={pure}/{len(reports)}"
+        )
+        for story, rep in reports:
+            flag = "" if rep["zh_pure"] else f" [simplified: {''.join(rep['leaked_simplified'])}]"
+            print(f"  {rep['score']:.2f}  {(story.get('plain') or story.get('title') or '')[:68]}{flag}")
+        return 0
+
     targets = select_targets(stories, only_front=not args.all, force=args.force, limit=args.limit)
 
     if not targets:
         print("All selected stories are already enriched.")
         return 0
 
-    print(f"Selected {len(targets)} story/stories (model={args.model}, api={args.api_base})")
+    workers = max(1, min(args.workers, len(targets)))
+    print(f"Selected {len(targets)} story/stories (model={args.model}, workers={workers}, api={args.api_base})")
     if args.dry_run:
         for story in targets:
             print(f"DRY   [{story.get('topic')}] {(story.get('title') or '')[:80]}")
         return 0
 
+    # Map back onto original `stories` objects by id so atomic write preserves full archive.
+    by_id = {s.get("id"): s for s in stories if s.get("id")}
     updated = 0
-    for story in targets:
-        title = (story.get("title") or "")[:70]
-        source_text = f"{story.get('title') or ''} {story.get('description') or ''}"
-        try:
-            raw = call_openai_compatible(
-                api_base=args.api_base,
-                model=args.model,
-                api_key=args.api_key,
-                user_prompt=build_user_prompt(story),
-            )
-            parsed = extract_json_object(raw)
-            cleaned = validate_enrichment(parsed, source_text)
-            if not cleaned["plain"] or not cleaned["why"]:
-                raise ValueError("Enrichment missing required plain/why fields")
-            story.update(cleaned)
-            updated += 1
-            print(f"OK    {title} ({len(cleaned['compare'])} figures, {len(cleaned['facts'])} facts)")
-        except (urllib.error.URLError, ValueError, KeyError, json.JSONDecodeError, OSError) as exc:
-            print(f"FAIL  {title}: {exc}", file=sys.stderr)
+    results: dict[int, tuple[dict, dict]] = {}
+
+    def _run(idx: int, item: dict):
+        return idx, enrich_single_story(
+            item,
+            api_base=args.api_base,
+            model=args.model,
+            api_key=args.api_key,
+        )
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        future_map = {pool.submit(_run, idx, item): (idx, item) for idx, item in enumerate(targets)}
+        for future in as_completed(future_map):
+            idx, item = future_map[future]
+            title = (item.get("title") or "")[:70]
+            try:
+                _, (cleaned, grade) = future.result()
+                results[idx] = (cleaned, grade)
+            except (urllib.error.URLError, ValueError, KeyError, json.JSONDecodeError, OSError) as exc:
+                print(f"FAIL  {title}: {exc}", file=sys.stderr)
+
+    for idx, item in enumerate(targets):
+        if idx not in results:
+            continue
+        cleaned, grade = results[idx]
+        target_obj = by_id.get(item.get("id")) if item.get("id") else item
+        if target_obj is not None:
+            target_obj.update(cleaned)
+        updated += 1
+        title = (item.get("title") or "")[:64]
+        zh_tag = "zh:ok" if grade["zh_pure"] else f"zh:warn({''.join(grade['leaked_simplified'])})"
+        print(
+            f"OK    {title} ({len(cleaned['compare'])} figures, {len(cleaned['facts'])} facts, "
+            f"score={grade['score']:.2f}, {zh_tag})"
+        )
 
     if updated:
         if args.stories == STORIES_PATH:
